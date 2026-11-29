@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="Study Planner">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Study Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical, a pocket timetable a student checks between classes
+   IDEA: a transit departure board for your day — what leaves next, and when
+   PICTURE: the "Next up" card, today's plan and the week's load bar; lists with large hanging times
+   COLOUR and TYPE: white / ink, Miami coral accent, sky-blue support; Archivo + Archivo Narrow for times
+   LAYOUT: tabs across the top; one column on phone, two above 900px */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#14171c,#eef1f5);--mute:light-dark(#5b6472,#9aa4b2);
+ --line:light-dark(#e6e8ec,#262c35);--card:light-dark(#f4f6f9,#171b21);
+ --coral:#ff5a4e;--coral-ink:light-dark(#c9372c,#ff8a80);--sky:light-dark(#2563c9,#7fb0ff);--sky-bg:light-dark(#e8f0fd,#16233a);
+ --vio:light-dark(#5b3fc4,#c4b5ff);--vio-bg:light-dark(#efe9ff,#2a2340)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,4vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 4px;font-weight:800;text-wrap:balance}
+h2{font-size:20px;margin:0 0 12px;font-weight:800}
+h3{font-size:17px;margin:18px 0 8px}
+.sub{color:var(--mute);margin:0}
+button,select,input{font:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:18px 0 0;padding-bottom:4px}
+.tabs a{flex:none;min-height:44px;display:flex;align-items:center;padding:0 16px;border-radius:99px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.next{margin-top:18px;background:var(--coral);color:#fff;border-radius:18px;padding:20px 22px;display:grid;gap:4px}
+.next .lab{font-size:14px;opacity:.9}
+.next .what{font-size:clamp(26px,6vw,36px);font-weight:800;line-height:1.1}
+.next .when{font-family:'Archivo Narrow',sans-serif;font-size:20px;font-weight:700}
+.next.free{background:var(--sky-bg);color:var(--ink)}
+.banner{margin-top:12px;border:2px dashed var(--coral);border-radius:14px;padding:12px 16px}
+.today{margin-top:12px;background:var(--sky-bg);border-radius:18px;padding:16px 20px}
+.today b{display:block;margin-bottom:4px}.today p{margin:0;color:var(--mute)}
+.today ul{margin:6px 0 0;padding:0;list-style:none}.today li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.today li span:last-child{font-family:'Archivo Narrow',sans-serif;font-weight:700;white-space:nowrap}
+.grid{display:grid;gap:28px;margin-top:24px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.load{display:grid;gap:6px}
+.load div{display:grid;grid-template-columns:3.4em minmax(0,1fr) 5.6em;gap:10px;align-items:center;font-size:15px}
+.load .bar{height:14px;border-radius:99px;background:var(--card);overflow:hidden}
+.load .bar i{display:block;height:100%;background:var(--sky);border-radius:99px}
+.load .full .bar i{background:var(--coral)}
+.load .num{font-family:'Archivo Narrow',sans-serif;font-weight:700;text-align:right;white-space:nowrap}
+.load .full .num{color:var(--coral-ink)}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.days button{flex:none;min-width:52px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;font-weight:600;cursor:pointer}
+.days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days button.istoday{box-shadow:inset 0 -3px 0 var(--coral)}
+ol.list{list-style:none;margin:0;padding:0}
+.list>li{display:grid;grid-template-columns:5.4em minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.list>li:first-child{border-top:0}
+.t{font-family:'Archivo Narrow',sans-serif;font-weight:700;font-size:22px;line-height:1.1;white-space:nowrap}
+.t small{display:block;font-size:14px;color:var(--mute);font-weight:500}
+.c b{display:block;font-size:17px;line-height:1.3}.c span{color:var(--mute);font-size:14px}
+.list>li.now .t{color:var(--coral)}.list>li.done{opacity:.45}
+.empty{padding:18px;border-radius:14px;background:var(--card);color:var(--mute)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--card);color:var(--mute);margin-right:4px}
+.tag.risk{background:var(--coral);color:#fff}.tag.cv{background:var(--sky-bg);color:var(--sky)}.tag.st{background:var(--vio-bg);color:var(--vio)}
+.risk-t{color:var(--coral-ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.row select,.row button,.btn{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.hot{background:var(--coral);color:#fff;border-color:var(--coral)}
+.add{background:var(--card);border-radius:18px;padding:16px;margin-bottom:18px}
+.add form{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.add label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.add .full{grid-column:1/-1}
+.add input,.add select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.add button[type=submit]{grid-column:1/-1;min-height:48px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;cursor:pointer}
+.add button:disabled{opacity:.5;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{flex:1 1 0;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer}
+.chips button[aria-checked=true],.chips button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.note button{margin-top:6px}
+.apps{display:grid;gap:12px}
+.app{background:var(--card);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:4.4em minmax(0,1fr);gap:12px}
+.n{font-family:'Archivo Narrow',sans-serif;font-weight:700;font-size:28px;line-height:1;text-align:right;white-space:nowrap}
+.n small{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.app.soon .n{color:var(--coral)}.app.past{opacity:.55}
+.app b{display:block;font-size:17px}.app .meta{font-size:14px;color:var(--mute)}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.checks button{min-height:36px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--mute);padding:0 12px;font-size:14px;cursor:pointer}
+.checks button[aria-pressed=true]{background:var(--sky-bg);border-color:var(--sky);color:var(--sky)}
+.timer{background:var(--ink);color:var(--bg);border-radius:22px;padding:24px;text-align:center}
+.timer .clock{font-family:'Archivo Narrow',sans-serif;font-weight:700;font-size:clamp(64px,18vw,112px);line-height:1;letter-spacing:.01em}
+.timer .on{color:var(--mute);margin:6px 0 14px;font-size:15px}
+.timer select{min-height:44px;font-size:16px;border-radius:10px;padding:0 10px;border:0;max-width:100%}
+.timer .row{justify-content:center}
+.timer .btn{border:0}
+.stat{font-family:'Archivo Narrow',sans-serif;font-weight:700;font-size:40px;line-height:1}
+.foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:600px){.add form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.next{animation:rise .4s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1 id="hello">Your day</h1>
+  <p class="sub" id="date"></p>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#today" data-v="today">Today</a><a href="#plan" data-v="plan">Plan</a><a href="#exams" data-v="exams">Exams</a><a href="#apps" data-v="apps">Apps</a><a href="#focus" data-v="focus">Focus</a>
+  </nav>
+  <p class="note" id="dbNote">Connecting your saved data…</p>
+
+  <!-- TODAY -->
+  <div data-view="today">
+    <details class="add" id="setup" style="margin-top:16px">
+      <summary style="cursor:pointer;font-weight:800;min-height:32px">Settings</summary>
+      <form id="sf" style="margin-top:12px">
+        <label class="full">Your first name<input id="sName" maxlength="40" autocomplete="given-name"></label>
+        <label class="full">Last day of classes this term<input id="sEnd" type="date"></label>
+        <div class="full"><span class="note" style="margin:0">Hours you can study each day, before classes and blocks</span>
+          <div class="chips" id="sBase" style="margin-top:6px"></div></div>
+        <button type="submit" class="dbOnly" disabled>Save settings</button>
+      </form>
+    </details>
+    <div class="next" id="next" aria-live="polite"></div>
+    <div class="banner" id="termBanner" hidden></div>
+    <div class="today" id="today"></div>
+    <div class="grid">
+      <section>
+        <h2>This week's load</h2>
+        <div class="load" id="load"></div>
+        <p class="note">Planned study hours vs. the hours you have free after classes and your weekly blocks.</p>
+      </section>
+      <section>
+        <h2>Classes and blocks</h2>
+        <div class="days" id="days" role="group" aria-label="Pick a day"></div>
+        <ol class="list" id="list"></ol>
+        <h3>Add a class or weekly block</h3>
+        <div class="add">
+          <form id="bf">
+            <div class="chips full" id="bKind" role="radiogroup" aria-label="Type">
+              <button type="button" data-k="class" role="radio" aria-checked="true">Class</button>
+              <button type="button" data-k="block" role="radio" aria-checked="false">Other block</button>
+            </div>
+            <label class="full"><span id="bLab">Course code</span><input id="bTitle" required maxlength="60" placeholder="MAC 2312" autocomplete="off"></label>
+            <div class="chips full" id="bDays" role="group" aria-label="Days"></div>
+            <label>Start<input id="bStart" type="time" required value="17:00"></label>
+            <label>End<input id="bEnd" type="time" required value="18:30"></label>
+            <button type="submit" class="dbOnly" disabled>Add to my week</button>
+          </form>
+        </div>
+        <ol class="list" id="blockList"></ol>
+      </section>
+    </div>
+  </div>
+
+  <!-- PLAN -->
+  <div data-view="plan" hidden>
+    <div class="grid">
+      <section>
+        <h2>Add to my plan</h2>
+        <div class="add">
+          <form id="hf">
+            <div class="chips full" id="kinds" role="radiogroup" aria-label="Type">
+              <button type="button" data-k="homework" aria-checked="true" role="radio">Homework</button>
+              <button type="button" data-k="study" aria-checked="false" role="radio">Study</button>
+              <button type="button" data-k="reminder" aria-checked="false" role="radio">Reminder</button>
+            </div>
+            <label class="full">What do you need to do<input id="hTitle" required maxlength="120" placeholder="Calc 2 problem set 11" autocomplete="off"></label>
+            <label>Course<select id="hCourse" class="courses"></select></label>
+            <label><span id="dueLab">Due date</span><input id="hDue" type="date" required></label>
+            <label class="full" id="sizeWrap">How long<select id="hSize"><option value="1">Quick · about 1 hour</option><option value="2">Short · about 2 hours</option><option value="3" selected>Medium · about 3 hours</option><option value="6">Big · about 6 hours</option><option value="10">Project · about 10 hours</option></select></label>
+            <label class="full" id="timeWrap" hidden>Time, optional<input id="hTime" type="time"></label>
+            <button type="submit" class="dbOnly" disabled>Add to my plan</button>
+          </form>
+        </div>
+        <h2 id="remHead" hidden>Reminders</h2>
+        <ol class="list" id="rems"></ol>
+      </section>
+      <section>
+        <h2>Work plan</h2>
+        <p class="note" id="cvNote">Looking for your Canvas calendar…</p>
+        <ol class="list" id="plan"></ol>
+      </section>
+    </div>
+  </div>
+
+  <!-- EXAMS -->
+  <div data-view="exams" hidden>
+    <div class="grid">
+      <section>
+        <h2>Add an exam</h2>
+        <div class="add">
+          <form id="ef">
+            <label>Course<select id="eCourse" class="courses"></select></label>
+            <label>What<input id="eTitle" maxlength="80" placeholder="Final exam" autocomplete="off"></label>
+            <label>Date<input id="eDate" type="date" required></label>
+            <label>Time<input id="eTime" type="time"></label>
+            <label class="full">Study time you want<select id="eHours"><option value="3">3 hours</option><option value="6" selected>6 hours</option><option value="10">10 hours</option><option value="15">15 hours</option></select></label>
+            <button type="submit" class="dbOnly" disabled>Add exam and build study sessions</button>
+          </form>
+          <p class="note">Study hours are spread over the 7 days before the exam, inside your daily budget.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Finals</h2>
+        <ol class="list" id="exams"></ol>
+      </section>
+    </div>
+  </div>
+
+  <!-- APPS -->
+  <div data-view="apps" hidden>
+    <div class="grid">
+      <section>
+        <h2>Applications</h2>
+        <div class="apps" id="apps"></div>
+      </section>
+      <section>
+        <h2>Add an application</h2>
+        <div class="add">
+          <form id="af">
+            <label class="full">School or program<input id="aName" required maxlength="80" placeholder="University transfer application" autocomplete="off"></label>
+            <label>Deadline, if known<input id="aDate" type="date"></label>
+            <label>Note<input id="aNote" maxlength="100" placeholder="Common App" autocomplete="off"></label>
+            <button type="submit" class="dbOnly" disabled>Add application</button>
+          </form>
+        </div>
+        <p class="note">Tap a checklist item when it's done. Always confirm deadlines on the school's own site.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- FOCUS -->
+  <div data-view="focus" hidden>
+    <div class="grid">
+      <section>
+        <div class="timer">
+          <div class="clock" id="clock" aria-live="off">25:00</div>
+          <div class="on" id="clockOn">Pick what you're working on</div>
+          <div class="row"><select id="fTask" aria-label="Task"></select></div>
+          <div class="chips" id="fLen" role="radiogroup" aria-label="Session length" style="max-width:360px;margin:10px auto 0">
+            <button type="button" data-m="25" role="radio" aria-checked="true">25 min</button><button type="button" data-m="50" role="radio" aria-checked="false">50 min</button><button type="button" data-m="15" role="radio" aria-checked="false">15 min</button>
+          </div>
+          <div class="row" style="margin-top:14px"><button type="button" class="btn hot" id="fStart">Start</button><button type="button" class="btn" id="fReset">Reset</button></div>
+          <p class="on" id="fMsg" aria-live="polite"></p>
+        </div>
+      </section>
+      <section>
+        <h2>This week</h2>
+        <p><span class="stat" id="wkDone">0h</span> <span class="sub">studied of <span id="wkPlan">0h</span> planned</span></p>
+        <div class="load" id="focusDays"></div>
+        <p class="note">Finished sessions take time off that task's remaining hours, so your plan stays honest.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="band foot">Your data is saved to your own Claude account. Canvas items come live from a Google Calendar named like Canvas: in Canvas open Calendar, copy the Calendar Feed link, then in Google Calendar choose Other calendars, From URL. Suggested dates are estimates: work is planned earliest-due-first inside a daily study budget, minus classes and weekly blocks.</footer>
+
+<script>
+{
+/* ---------- fixed data ---------- */
+const EXTRA=["Applications","Club","Personal","Other"];
+/* Daily study budget in hours before classes and blocks. Tune to fit your life. */
+const BASE_DEFAULT=[4,6,6,6,6,5,5]; // Sun..Sat
+const BASE=()=>Array.isArray(prefs.base)&&prefs.base.length===7?prefs.base.map(Number):BASE_DEFAULT;
+const STATUSES=["Not started","Drafting","Ready to submit","Submitted","Decision"];
+const CHECKS=[["essay","Essay"],["rec","Recommendation"],["transcript","Transcript"],["fee","Fee or waiver"],["aid","Financial aid"]];
+const NAMES=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],LONG=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mins=t=>{const[h,m]=String(t).split(":");return +h*60+ +m};
+const fmt=t=>{if(!t)return"";let[h,m]=String(t).split(":").map(Number);const ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+String(m).padStart(2,"0")+" "+ap};
+const day0=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parseYmd=s=>{const[y,m,d]=String(s||"").slice(0,10).split("-").map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const short=d=>d.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+const wday=d=>d.toLocaleDateString(undefined,{weekday:"short"});
+const hrs=h=>{const r=Math.round(h*2)/2;return (r%1?r.toFixed(1):r)+"h"};
+const daysLeft=d=>Math.round((day0(d)-day0(now))/864e5);
+let now=new Date(),sel=now.getDay();
+
+/* ---------- state ---------- */
+let tasks=[],blocks=[],apps=[],focus={},canvas=[],prefs={efforts:{},done:{}},db=null,chain=Promise.resolve();
+const queue=fn=>{chain=chain.then(fn).catch(e=>{$("dbNote").textContent=e&&e.code==="quota_exceeded"?"Storage is full. Remove some finished items.":"That change didn't save. Try again."});return chain};
+const kindOf=t=>["homework","study","reminder","exam"].includes(t.kind)?t.kind:"homework";
+
+/* ---------- days: classes + blocks ---------- */
+const termEnd=()=>prefs.termEnd?new Date(parseYmd(prefs.termEnd).getTime()+864e5-1):null;
+function dayItems(d){
+ const out=[],end=termEnd();
+ for(const b of blocks){
+  if(!(b.days||[]).includes(d.getDay()))continue;
+  const cls=b.kind==="class";if(cls&&end&&d>end)continue;
+  out.push({s:b.start,e:b.end,title:b.title,sub:cls?"Class":"Weekly block",block:!cls,id:b.id});
+ }
+ return out.filter(x=>x.s&&x.e&&mins(x.e)>mins(x.s)).sort((a,b)=>mins(a.s)-mins(b.s));
+}
+function capacity(d){
+ let busy=0;for(const x of dayItems(d))busy+=(mins(x.e)-mins(x.s))/60;
+ return Math.max(1,BASE()[d.getDay()]-busy);
+}
+
+/* ---------- planner: earliest deadline first ---------- */
+function plan(items){
+ const today=day0(now),used={},out=[];
+ const sorted=[...items].sort((a,b)=>a.due-b.due||b.hours-a.hours);
+ const fill=(it,from,last,perDay,st)=>{
+  for(let d=new Date(from);d<=last&&st.left>0.01;d.setDate(d.getDate()+1)){
+   const k=ymd(d),free=capacity(d)-(used[k]||0);if(free<=0.01)continue;
+   let take=Math.min(free,st.left);if(perDay)take=Math.min(take,perDay);
+   used[k]=(used[k]||0)+take;st.left-=take;st.alloc[k]=(st.alloc[k]||0)+take;
+  }
+ };
+ for(const it of sorted){
+  const st={left:it.hours,alloc:{}};
+  const last=it.due>today?addDays(it.due,-1):new Date(today);
+  if(it.due<today){out.push({...it,alloc:{},start:null,finish:null,short:true,left:it.hours,overdue:true});continue}
+  if(it.window){
+   const from=new Date(Math.max(today,addDays(it.due,-it.window)));
+   const span=Math.max(1,Math.round((last-from)/864e5)+1);
+   fill(it,from,last,Math.max(1,Math.ceil(it.hours/span*2)/2),st);
+   if(st.left>0.01)fill(it,from,last,0,st);
+   if(st.left>0.01&&from>today)fill(it,today,addDays(from,-1),0,st);
+  }else fill(it,today,last,0,st);
+  const ks=Object.keys(st.alloc).sort();
+  out.push({...it,alloc:st.alloc,start:ks.length?parseYmd(ks[0]):null,finish:ks.length?parseYmd(ks[ks.length-1]):null,short:st.left>0.01,left:st.left});
+ }
+ return {out,used};
+}
+function allItems(){
+ const mine=tasks.filter(t=>kindOf(t)!=="reminder").map(t=>{
+  const k=kindOf(t);
+  return {key:"t:"+t.id,id:t.id,src:"me",kind:k,title:k==="exam"?"Study: "+t.course+" "+(t.title||"exam"):t.title,course:t.course,due:parseYmd(t.due),hours:Math.max(0,+t.hours||0),window:k==="exam"?7:0,time:t.time||""}});
+ const cv=canvas.filter(c=>!prefs.done[c.id]).map(c=>({key:"c:"+c.id,id:c.id,src:"canvas",kind:"homework",title:c.title,course:c.course,due:c.due,hours:prefs.efforts[c.id]!=null?+prefs.efforts[c.id]:2}));
+ return mine.concat(cv).filter(x=>!isNaN(x.due));
+}
+let P={out:[],used:{}};
+
+/* ---------- TODAY view ---------- */
+function header(){
+ const h=now.getHours();
+ $("hello").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+(prefs.name?", "+prefs.name:"");
+ $("date").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+}
+function next(){
+ const el=$("next");
+ for(let i=0;i<8;i++){
+  const d=addDays(day0(now),i),cur=i===0?now.getHours()*60+now.getMinutes():-1;
+  for(const c of dayItems(d)){
+   if(mins(c.e)>cur){
+    const live=i===0&&mins(c.s)<=cur,day=i===0?"Today":i===1?"Tomorrow":LONG[d.getDay()];
+    el.className="next";
+    el.innerHTML=`<span class="lab">${live?"Happening now":"Next up"}</span><span class="what">${esc(c.title)}</span><span class="when">${day} · ${fmt(c.s)} – ${fmt(c.e)}</span>`;
+    return}
+  }
+ }
+ el.className="next free";
+ el.innerHTML=`<span class="lab">Next up</span><span class="what">Nothing scheduled this week</span><span class="when">Classes and weekly blocks show here.</span>`;
+}
+function termBanner(){
+ const b=$("termBanner"),end=termEnd();
+ if(!blocks.length){b.hidden=false;b.textContent="Start by adding your classes below, then open Settings to set your name and study hours.";return}
+ if(!end||daysLeft(end)>7){b.hidden=true;return}
+ b.hidden=false;b.textContent=daysLeft(end)>=0?`Classes end ${short(end)}. Add next term's classes and update the last day in Settings.`:"This term is over. Add next term's classes and update the last day in Settings.";
+}
+function todayBox(){
+ const k=ymd(now),items=P.out.filter(i=>i.alloc[k]>0);
+ const rem=tasks.filter(t=>kindOf(t)==="reminder"&&t.due===k);
+ const ex=tasks.filter(t=>kindOf(t)==="exam"&&t.due===k);
+ const lines=ex.map(t=>`<li><span>Exam: ${esc(t.course)} ${esc(t.title||"")}</span><span>${esc(fmt(t.time)||"Today")}</span></li>`).join("")
+  +rem.map(t=>`<li><span>Reminder: ${esc(t.title)}</span><span>${esc(fmt(t.time)||"Today")}</span></li>`).join("")
+  +items.map(i=>`<li><span>${esc(i.title)}</span><span>${hrs(i.alloc[k])}</span></li>`).join("");
+ $("today").innerHTML=lines?`<b>Today's plan</b><ul>${lines}</ul>`:`<b>Today's plan</b><p>${P.out.length?"Nothing planned for today. You're ahead.":"Add homework, study sessions, exams or reminders and they'll show up here."}</p>`;
+}
+function loadBars(){
+ $("load").innerHTML=[0,1,2,3,4,5,6].map(i=>{
+  const d=addDays(day0(now),i),k=ymd(d),u=P.used[k]||0,c=capacity(d),full=u>=c-0.05&&u>0;
+  return `<div class="${full?"full":""}"><span>${i===0?"Today":esc(wday(d))}</span><span class="bar"><i style="width:${Math.min(100,u/c*100).toFixed(0)}%"></i></span><span class="num">${full?"Full":hrs(u)+" / "+hrs(c)}</span></div>`}).join("");
+}
+function daysNav(){
+ $("days").innerHTML=[1,2,3,4,5,6,0].map(i=>`<button type="button" data-d="${i}" aria-pressed="${i===sel}" class="${i===now.getDay()?"istoday":""}">${NAMES[i]}</button>`).join("");
+}
+function classList(){
+ const isToday=sel===now.getDay(),base=day0(now),d=addDays(base,(sel-base.getDay()+7)%7),items=dayItems(d),cur=now.getHours()*60+now.getMinutes();
+ if(!items.length){$("list").innerHTML=`<li class="empty" style="display:block">Nothing scheduled. Good day to get ahead.</li>`;return}
+ $("list").innerHTML=items.map(c=>{
+  let cls="";if(isToday){if(mins(c.e)<=cur)cls="done";else if(mins(c.s)<=cur)cls="now"}
+  return `<li class="${cls}"><div class="t">${fmt(c.s)}<small>to ${fmt(c.e)}</small></div><div class="c"><b>${esc(c.title)}</b><span>${c.block?`<span class="tag st">Block</span>`:""}${esc(c.sub)}</span></div></li>`}).join("");
+}
+let bDays=[];
+$("bDays").innerHTML=[1,2,3,4,5,6,0].map(i=>`<button type="button" data-d="${i}" aria-pressed="false">${NAMES[i]}</button>`).join("");
+$("bDays").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=+b.dataset.d;bDays=bDays.includes(d)?bDays.filter(x=>x!==d):[...bDays,d];b.setAttribute("aria-pressed",String(bDays.includes(d)))});
+function blockList(){
+ $("blockList").innerHTML=blocks.length?blocks.map(b=>`<li><div class="t">${fmt(b.start)}<small>to ${fmt(b.end)}</small></div><div class="c"><b>${esc(b.title)}</b><span>${b.kind==="class"?"Class · ":""}${esc((b.days||[]).slice().sort((a,c)=>((a+6)%7)-((c+6)%7)).map(x=>NAMES[x]).join(", "))}</span><div class="row"><button type="button" data-del-block="${esc(b.id)}">Remove</button></div></div></li>`).join(""):`<li class="empty" style="display:block">Nothing yet. Add your classes, then gym, club meetings or work so the planner knows when you're busy.</li>`;
+}
+let bKind="class";
+$("bKind").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;bKind=b.dataset.k;for(const x of $("bKind").querySelectorAll("button"))x.setAttribute("aria-checked",String(x===b));$("bLab").textContent=bKind==="class"?"Course code":"What";$("bTitle").placeholder=bKind==="class"?"MAC 2312":"Gym, club meeting, work"});
+$("bf").addEventListener("submit",e=>{
+ e.preventDefault();if(!db)return;
+ const title=$("bTitle").value.trim(),s=$("bStart").value,en=$("bEnd").value;
+ if(!title||!bDays.length||!s||!en||mins(en)<=mins(s)){$("dbNote").textContent="Pick at least one day and an end time after the start.";return}
+ const body={kind:bKind,title:title.slice(0,60),days:[...bDays],start:s,end:en,created:Date.now()};
+ $("bTitle").value="";bDays=[];for(const b of $("bDays").querySelectorAll("button"))b.setAttribute("aria-pressed","false");
+ queue(()=>db.collection("blocks").add(body));
+});
+$("blockList").addEventListener("click",e=>{const b=e.target.closest("[data-del-block]");if(b&&db)queue(()=>db.doc("blocks/"+b.dataset.delBlock).delete())});
+
+/* ---------- PLAN view ---------- */
+function courseOptions(){
+ const list=[...new Set(blocks.filter(b=>b.kind==="class").map(b=>String(b.title)))].sort().concat(EXTRA);
+ for(const s of document.querySelectorAll(".courses")){const v=s.value;s.innerHTML=list.map(c=>`<option>${esc(c)}</option>`).join("");if(list.includes(v))s.value=v}
+}
+$("hDue").value=ymd(addDays(now,3));$("eDate").value=ymd(addDays(now,10));
+let kind="homework";
+const PH={homework:["Problem set 11","Due date"],study:["Review chapter 9 for the final","Finish by"],reminder:["Email my advisor about a recommendation","Date"]};
+function setKind(k){
+ kind=k;for(const b of $("kinds").querySelectorAll("button"))b.setAttribute("aria-checked",String(b.dataset.k===k));
+ $("hTitle").placeholder=PH[k][0];$("dueLab").textContent=PH[k][1];
+ $("sizeWrap").hidden=k==="reminder";$("timeWrap").hidden=k!=="reminder";
+ $("hSize").value=k==="study"?"2":"3";
+}
+$("kinds").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b)setKind(b.dataset.k)});
+$("hf").addEventListener("submit",e=>{
+ e.preventDefault();if(!db)return;
+ const title=$("hTitle").value.trim(),due=$("hDue").value;if(!title||!due)return;
+ const body={kind,title:title.slice(0,120),course:$("hCourse").value,due,created:Date.now()};
+ if(kind==="reminder")body.time=$("hTime").value||"";else body.hours=+$("hSize").value;
+ $("hTitle").value="";$("hTime").value="";
+ queue(()=>db.collection("tasks").add(body));
+});
+function sizeSelect(it){
+ const opts=[0.5,1,2,3,6,10,15];if(!opts.includes(it.hours))opts.push(it.hours);
+ return `<select data-act="size" data-key="${esc(it.key)}" aria-label="Hours left">${opts.sort((a,b)=>a-b).map(h=>`<option value="${h}" ${h===it.hours?"selected":""}>${hrs(h)} left</option>`).join("")}</select>`;
+}
+function rems(){
+ const r=tasks.filter(t=>kindOf(t)==="reminder").map(t=>({...t,day:parseYmd(t.due)})).filter(x=>!isNaN(x.day)).sort((a,b)=>a.day-b.day||String(a.time).localeCompare(String(b.time)));
+ $("remHead").hidden=!r.length;
+ $("rems").innerHTML=r.map(x=>{const l=daysLeft(x.day),w=l<0?`<span class="risk-t">Missed</span>`:l===0?"Today":l===1?"Tomorrow":esc(short(x.day));
+  return `<li><div class="t">${w}<small>${esc(fmt(x.time))}</small></div><div class="c"><b>${esc(x.title)}</b><span>${esc(x.course)}</span><div class="row"><button type="button" data-act="done" data-key="t:${esc(x.id)}">Done</button></div></div></li>`}).join("");
+}
+function planList(){
+ const items=P.out.filter(i=>i.kind!=="exam");
+ if(!items.length){$("plan").innerHTML=`<li class="empty" style="display:block">Nothing to plan yet. Add homework or a study session.</li>`;return}
+ const today=day0(now);
+ $("plan").innerHTML=[...items].sort((a,b)=>(a.finish||a.due)-(b.finish||b.due)).map(i=>{
+  const head=i.overdue?`<span class="risk-t">Overdue</span>`:`${esc(short(i.finish||i.due))}<small>finish by</small>`;
+  const tags=(i.src==="canvas"?`<span class="tag cv">Canvas</span>`:i.kind==="study"?`<span class="tag st">Study</span>`:"")+(i.short&&!i.overdue?`<span class="tag risk">Tight: ${hrs(i.left)} short</span>`:"");
+  const st=i.start&&!i.overdue?` · start ${i.start.getTime()===today.getTime()?"today":esc(short(i.start))}`:"";
+  return `<li><div class="t">${head}</div><div class="c"><b>${esc(i.title)}</b><span>${tags}${esc(i.course)} · due ${esc(short(i.due))}${st}</span><div class="row">${sizeSelect(i)}<button type="button" data-act="done" data-key="${esc(i.key)}">Mark done</button></div></div></li>`}).join("");
+}
+function setHours(key,h){
+ const kind=key[0],id=key.slice(2);if(!db)return;
+ if(kind==="t")queue(()=>db.doc("tasks/"+id).update({hours:Math.max(0,h)}));
+ else{const p={...prefs,efforts:{...prefs.efforts,[id]:Math.max(0,h)},done:{...prefs.done}};prefs=p;queue(()=>db.doc("prefs/main").set(p))}
+}
+function markDone(key){
+ const kind=key[0],id=key.slice(2);if(!db)return;
+ if(kind==="t")queue(()=>db.doc("tasks/"+id).delete());
+ else{const p={...prefs,efforts:{...prefs.efforts},done:{...prefs.done,[id]:true}};prefs=p;renderAll();queue(()=>db.doc("prefs/main").set(p))}
+}
+document.addEventListener("change",e=>{const s=e.target.closest("select[data-act=size]");if(s)setHours(s.dataset.key,+s.value)});
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-act=done]");if(b)markDone(b.dataset.key)});
+
+/* ---------- EXAMS view ---------- */
+$("ef").addEventListener("submit",e=>{
+ e.preventDefault();if(!db)return;const date=$("eDate").value;if(!date)return;
+ const body={kind:"exam",course:$("eCourse").value,title:($("eTitle").value.trim()||"Final exam").slice(0,80),due:date,time:$("eTime").value||"",hours:+$("eHours").value,created:Date.now()};
+ $("eTitle").value="";queue(()=>db.collection("tasks").add(body));
+});
+function examList(){
+ const ex=P.out.filter(i=>i.kind==="exam").sort((a,b)=>a.due-b.due);
+ if(!ex.length){$("exams").innerHTML=`<li class="empty" style="display:block">No exams yet. Add your finals and the study sessions build themselves.</li>`;return}
+ $("exams").innerHTML=ex.map(i=>{
+  const t=tasks.find(x=>x.id===i.id)||{},l=daysLeft(i.due);
+  const head=l<0?`<span class="risk-t">Past</span>`:l===0?"Today":`${l}<small>${l===1?"day":"days"}</small>`;
+  const sess=Object.keys(i.alloc).sort().map(k=>`<span class="tag">${esc(wday(parseYmd(k)))} ${esc(short(parseYmd(k)))} · ${hrs(i.alloc[k])}</span>`).join(" ");
+  return `<li><div class="t">${head}</div><div class="c"><b>${esc(t.course)} · ${esc(t.title||"Exam")}</b><span>${esc(short(i.due))}${t.time?" at "+esc(fmt(t.time)):""} · ${hrs(i.hours)} of study left${i.short&&l>=0?` <span class="tag risk">${hrs(i.left)} won't fit</span>`:""}</span>
+   <div class="row" style="gap:4px">${sess||`<span class="tag">No sessions scheduled</span>`}</div>
+   <div class="row">${sizeSelect(i)}<button type="button" data-act="done" data-key="${esc(i.key)}">Remove</button></div></div></li>`}).join("");
+}
+
+/* ---------- APPS view ---------- */
+function appList(){
+ if(!apps.length){$("apps").innerHTML=`<div class="empty">No applications yet.</div>`;return}
+ const sorted=[...apps].sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999"));
+ $("apps").innerHTML=sorted.map(a=>{
+  const has=!!a.deadline,l=has?daysLeft(parseYmd(a.deadline)):null,done=a.status==="Submitted"||a.status==="Decision";
+  const cls=done?"past":has&&l>=0&&l<=14?"soon":has&&l<0?"past":"";
+  const big=!has?"—":l<0?"Past":l===0?"Today":l;const lab=has&&l>0?(l===1?"day":"days"):has?"":"no date";
+  const checks=a.checks||{};
+  return `<div class="app ${cls}"><span class="n">${big}<small>${lab}</small></span><div><b>${esc(a.name)}</b><span class="meta">${has?esc(short(parseYmd(a.deadline)))+" · ":""}${esc(a.note||"")}</span>
+   <div class="row"><select data-app-status="${esc(a.id)}" aria-label="Status">${STATUSES.map(s=>`<option ${s===a.status?"selected":""}>${s}</option>`).join("")}</select><button type="button" data-app-del="${esc(a.id)}">Remove</button></div>
+   <div class="checks">${CHECKS.map(([k,t])=>`<button type="button" data-app-check="${esc(a.id)}" data-k="${k}" aria-pressed="${!!checks[k]}">${t}</button>`).join("")}</div></div></div>`}).join("");
+}
+$("apps").addEventListener("change",e=>{const s=e.target.closest("[data-app-status]");if(s&&db)queue(()=>db.doc("apps/"+s.dataset.appStatus).update({status:s.value}))});
+$("apps").addEventListener("click",e=>{
+ const c=e.target.closest("[data-app-check]"),d=e.target.closest("[data-app-del]");if(!db)return;
+ if(c){const a=apps.find(x=>x.id===c.dataset.appCheck);if(!a)return;const checks={...(a.checks||{}),[c.dataset.k]:!(a.checks||{})[c.dataset.k]};queue(()=>db.doc("apps/"+a.id).update({checks}))}
+ if(d)queue(()=>db.doc("apps/"+d.dataset.appDel).delete());
+});
+$("af").addEventListener("submit",e=>{
+ e.preventDefault();if(!db)return;const name=$("aName").value.trim();if(!name)return;
+ const body={name:name.slice(0,80),deadline:$("aDate").value||"",note:$("aNote").value.trim().slice(0,100),status:"Not started",checks:{},created:Date.now()};
+ $("aName").value="";$("aDate").value="";$("aNote").value="";queue(()=>db.collection("apps").add(body));
+});
+
+/* ---------- FOCUS view ---------- */
+let fLen=25,fEnd=0,fRemain=25*60*1000,fRunning=false;
+$("fLen").addEventListener("click",e=>{const b=e.target.closest("button[data-m]");if(!b||fRunning)return;fLen=+b.dataset.m;fRemain=fLen*60000;for(const x of $("fLen").querySelectorAll("button"))x.setAttribute("aria-checked",String(x===b));drawClock()});
+function drawClock(){const ms=fRunning?Math.max(0,fEnd-Date.now()):fRemain,s=Math.ceil(ms/1000);$("clock").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function taskOptions(){
+ const cur=$("fTask").value,items=P.out.filter(i=>!i.overdue);
+ $("fTask").innerHTML=`<option value="">General study</option>`+items.map(i=>`<option value="${esc(i.key)}">${esc(i.title)}</option>`).join("");
+ if([...$("fTask").options].some(o=>o.value===cur))$("fTask").value=cur;
+}
+$("fStart").addEventListener("click",()=>{
+ if(fRunning){fRemain=Math.max(0,fEnd-Date.now());fRunning=false;$("fStart").textContent="Resume";return}
+ fEnd=Date.now()+fRemain;fRunning=true;$("fStart").textContent="Pause";$("fMsg").textContent="";
+ const o=$("fTask").selectedOptions[0];$("clockOn").textContent=o?o.textContent:"General study";
+});
+$("fReset").addEventListener("click",()=>{fRunning=false;fRemain=fLen*60000;$("fStart").textContent="Start";drawClock()});
+function finishSession(){
+ fRunning=false;fRemain=fLen*60000;$("fStart").textContent="Start";
+ const key=$("fTask").value,k=ymd(new Date()),m=fLen;
+ $("fMsg").textContent=`Nice work. ${m} minutes logged.`;
+ if(!db)return;
+ const cur=focus[k]||{minutes:0,byKey:{}},byKey={...(cur.byKey||{})};if(key)byKey[key]=(byKey[key]||0)+m;
+ queue(()=>db.doc("focus/"+k).set({minutes:(+cur.minutes||0)+m,byKey}));
+ if(key){const it=P.out.find(i=>i.key===key);if(it)setHours(key,Math.round(Math.max(0,it.hours-m/60)*4)/4)}
+}
+setInterval(()=>{if(fRunning&&Date.now()>=fEnd)finishSession();if(!document.querySelector('[data-view=focus]').hidden)drawClock()},500);
+function focusWeek(){
+ const days=[...Array(7)].map((_,i)=>addDays(day0(now),i-6));
+ let done=0,planned=0;
+ $("focusDays").innerHTML=days.map(d=>{const k=ymd(d),m=+(focus[k]&&focus[k].minutes)||0;done+=m;return `<div><span>${esc(wday(d))}</span><span class="bar"><i style="width:${Math.min(100,m/60/Math.max(1,capacity(d))*100).toFixed(0)}%"></i></span><span class="num">${hrs(m/60)}</span></div>`}).join("");
+ for(let i=0;i<7;i++)planned+=P.used[ymd(addDays(day0(now),i))]||0;
+ $("wkDone").textContent=hrs(done/60);$("wkPlan").textContent=hrs(planned)+" in the next 7 days";
+}
+
+/* ---------- settings ---------- */
+$("sBase").innerHTML=[1,2,3,4,5,6,0].map(i=>`<label style="flex:1 1 0;min-width:3.6em;display:grid;gap:2px;font-size:13px;color:var(--mute)">${NAMES[i]}<input type="number" min="0" max="16" step="0.5" data-i="${i}" style="min-height:44px;font-size:16px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"></label>`).join("");
+function fillSettings(){
+ if(document.activeElement&&$("sf").contains(document.activeElement))return;
+ $("sName").value=prefs.name||"";$("sEnd").value=prefs.termEnd||"";
+ const b=BASE();for(const inp of $("sBase").querySelectorAll("input"))inp.value=b[+inp.dataset.i];
+ if(!prefs.name)$("setup").open=true;
+}
+$("sf").addEventListener("submit",e=>{
+ e.preventDefault();if(!db)return;
+ const base=[...BASE()];for(const inp of $("sBase").querySelectorAll("input")){const v=Math.min(16,Math.max(0,+inp.value||0));base[+inp.dataset.i]=v}
+ const p={...prefs,name:$("sName").value.trim().slice(0,40),termEnd:$("sEnd").value||"",base};prefs=p;$("setup").open=false;renderAll();
+ queue(()=>db.doc("prefs/main").set(p));
+});
+
+/* ---------- tabs ---------- */
+const VIEWS=["today","plan","exams","apps","focus"];
+function route(){
+ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"today";
+ for(const el of document.querySelectorAll("[data-view]"))el.hidden=el.dataset.view!==v;
+ for(const a of document.querySelectorAll(".tabs a"))a.toggleAttribute("aria-current",a.dataset.v===v),a.dataset.v===v&&a.setAttribute("aria-current","page");
+ if(v==="focus")drawClock();
+}
+window.addEventListener("hashchange",route);
+
+/* ---------- render ---------- */
+function renderAll(){
+ now=new Date();P=plan(allItems());
+ courseOptions();header();next();termBanner();todayBox();loadBars();daysNav();classList();blockList();rems();planList();examList();appList();taskOptions();focusWeek();
+}
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sel=+b.dataset.d;daysNav();classList()});
+
+/* ---------- database ---------- */
+(async()=>{
+ let d=null;try{d=window.claude?await window.claude.use("db"):null}catch(e){d=null}
+ if(!d){$("dbNote").textContent="Saving needs this page open in Claude while you're signed in.";return}
+ db=d;for(const b of document.querySelectorAll(".dbOnly"))b.disabled=false;
+ const timer=setTimeout(()=>{$("dbNote").textContent="Your saved data can't be reached yet. It will load when the connection returns."},10000);
+ const ok=s=>{if(!s.metadata.fromCache){clearTimeout(timer);$("dbNote").textContent=""}};
+ const bad=err=>{clearTimeout(timer);$("dbNote").textContent=err.code==="revoked"?"Saving is off for this view.":"Some saved data couldn't load."};
+ db.collection("tasks").onSnapshot(s=>{ok(s);tasks=s.docs.map(x=>({id:x.id,...x.data()}));renderAll()},bad);
+ db.collection("blocks").onSnapshot(s=>{blocks=s.docs.map(x=>({id:x.id,...x.data()}));renderAll()},bad);
+ db.collection("apps").onSnapshot(s=>{apps=s.docs.map(x=>({id:x.id,...x.data()}));appList()},bad);
+ db.collection("focus").onSnapshot(s=>{const f={};for(const x of s.docs)f[x.id]=x.data();focus=f;focusWeek()},bad);
+ db.doc("prefs/main").onSnapshot(s=>{const v=s.exists?s.data():{};prefs={...v,efforts:{...(v.efforts||{})},done:{...(v.done||{})}};fillSettings();renderAll()},()=>{});
+})();
+
+/* ---------- Canvas via Google Calendar ---------- */
+const GC="Google Calendar";
+function calErr(err,retry){
+ const n=$("cvNote");
+ const msg={needs_reauth:"Reconnect Google Calendar in claude.ai Settings → Connectors to see Canvas assignments.",
+  server_not_connected:"Add Google Calendar in claude.ai Settings → Connectors to see Canvas assignments.",
+  not_in_manifest:"Calendar access is off for this page, so Canvas assignments are hidden.",
+  blocked_by_policy:"Your account settings block calendar access here."}[err&&err.code];
+ if(err&&err.code==="approval_required"){n.innerHTML=`Show Canvas assignments from your Google Calendar?<br><button type="button" class="btn" id="cvAllow">Allow calendar access</button>`;$("cvAllow").onclick=retry;canvas=[];renderAll();return}
+ if(msg){n.textContent=msg;canvas=[];renderAll();return}
+ n.textContent="Couldn't reach Google Calendar right now. Showing your own items only.";
+}
+const courseOf=t=>{const m=String(t).match(/\b([A-Z]{3})\s?-?(\d{4}[A-Z]?)\b/);return m?m[1]+" "+m[2]:"Canvas"};
+function useEvents(payload){
+ const ev=(payload&&payload.events)||[],today=day0(now);
+ canvas=ev.filter(e=>e&&e.status!=="cancelled"&&e.start&&(e.start.dateTime||e.start.date)).map(e=>{
+  const s=e.start.dateTime||e.start.date;return {id:String(e.id),title:String(e.summary||"Untitled assignment").slice(0,140),course:courseOf(e.summary),due:e.start.dateTime?day0(new Date(s)):parseYmd(s)}}).filter(c=>c.due>=today);
+ $("cvNote").textContent=canvas.length?`${canvas.length} Canvas item${canvas.length>1?"s":""} in the next 45 days, mixed into your plan.`:"Your Canvas calendar has nothing due in the next 45 days.";
+ renderAll();
+}
+let stopEvents=null,watchedCal="";
+function watchEvents(calId,mcp){
+ if(calId===watchedCal&&stopEvents)return;
+ if(stopEvents)stopEvents();watchedCal=calId;
+ const st=day0(now),en=addDays(st,45);
+ const input={calendarId:calId,startTime:ymd(st)+"T00:00:00",endTime:ymd(en)+"T23:59:00",orderBy:"startTime",pageSize:200};
+ stopEvents=mcp.watchTool(GC,"list_events",input,ev=>{
+  if(ev.type==="data")useEvents(ev.result&&ev.result.payload);else calErr(ev.error,()=>mcp.callTool(GC,"list_events",input).then(r=>useEvents(r.payload)).catch(e=>calErr(e)));
+ },{refetchInterval:15*60*1000});
+}
+function useCalendars(payload,mcp){
+ const cals=(payload&&payload.calendars)||[];
+ const cv=cals.find(c=>/canvas|instructure/i.test(String(c.summary||"")+" "+String(c.id||"")));
+ if(!cv){$("cvNote").textContent="No Canvas calendar yet. Add your Canvas Calendar Feed link in Google Calendar under Other calendars, From URL, and assignments will appear here.";canvas=[];renderAll();return}
+ watchEvents(cv.id,mcp);
+}
+(async()=>{
+ let mcp=null;try{mcp=window.claude?await window.claude.use("mcp"):null}catch(e){mcp=null}
+ if(!mcp){$("cvNote").textContent="Canvas assignments show up when this page is open in Claude.";return}
+ const ask=()=>mcp.callTool(GC,"list_calendars",{}).then(r=>useCalendars(r.payload,mcp)).catch(e=>calErr(e));
+ mcp.watchTool(GC,"list_calendars",{},ev=>{if(ev.type==="data")useCalendars(ev.result&&ev.result.payload,mcp);else calErr(ev.error,ask)},{refetchInterval:60*60*1000});
+})();
+
+fillSettings();route();renderAll();
+setInterval(renderAll,60000);
+}
+</script>
+</body>
+</html>
